@@ -479,6 +479,7 @@ export type RelayCommand =
   // 下の区画のカードの関連を足す・外す（replyId が元の一番上のカード。差分。外すのは同じ相手・同じ種類だけ。同じ相手に別の種類を足すと置き換え。
   //   左が断ることもある：台帳を読めていない・相手が一番上のカードに無い・逆向きの「同じ」がある・10 本を超える。計画 docs/plan-memo-card-links.md の L1）
   | { command: 'changeReplyLinks'; id: string; replyId: string; add: ReplyLink[]; remove: ReplyLink[] }
+  | { command: 'setReplyLinkLabel'; id: string; replyId: string; to: string; label: string } // 関連線の名前（空なら外す）
   // 下の区画のカードを並べ替える（一番上のカード replyId を、一番上のカード before の前へ。null は最後へ。番号では送らない）。
   //   左が断ることもある：台帳を読めていない・カードが一番上に無い・before が一番上のカードに無い・before が自分。
   //   断った・変わらなかったときも、左は写しを送り直す（下の区画の待ちの並びを戻すため）。計画 docs/plan-memo-card-order.md の O1

@@ -606,15 +606,16 @@ describe('grok-cards.css：六角のカード（HX4 の節）', () => {
     expect(squareMax).toBeGreaterThanOrEqual(3); // 今は .memo-board-card.is-selected.is-dragging（0,3,0）
     for (const s of sel(rule!)) expect(specificity(s), s).toBeGreaterThanOrEqual(squareMax);
   });
-  it('箱は 150×174。div は押せず、多角形の顔だけが押しを受ける（visiblePainted）。svg は外へはみ出して描ける', () => {
-    expect(decls('.memo-board-stage .memo-board-card.is-hex')).toMatchObject({ width: '150px', height: '174px', 'pointer-events': 'none', isolation: 'isolate', '--board-card-lines': '5' });
+  it('箱は 150×174。div は押せず、重ね合わせの文脈を作らず、多角形の顔だけが押しを受ける（visiblePainted）。svg は外へはみ出して描ける', () => {
+    expect(decls('.memo-board-stage .memo-board-card.is-hex')).toMatchObject({ width: '150px', height: '174px', 'pointer-events': 'none', '--board-card-lines': '5' });
+    expect(decls('.memo-board-stage .memo-board-card.is-hex').isolation).toBeUndefined();
     expect(decls('.memo-board-hex-svg')).toMatchObject({ overflow: 'visible', 'pointer-events': 'none' });
     // 顔の地は、色の印のカードだけ淡い地（MK7。--card-mark-fill は data-mark-color の規則が入れる。無ければ --surface）
     expect(decls('.memo-board-hex-face')).toMatchObject({ fill: 'var(--card-mark-fill, var(--surface))', stroke: 'var(--border)', 'stroke-width': '1.5', 'pointer-events': 'visiblePainted' });
     expect(decls('.memo-board-hex-ring')).toMatchObject({ display: 'none', fill: 'none', stroke: 'var(--accent-line)', 'stroke-width': '3', 'pointer-events': 'none' });
   });
-  it('選んだカードは上に描き、内側の輪を出す。線の元は顔の縁の破線。足したカードは顔の地を光らせる', () => {
-    expect(decls('.memo-board-stage .memo-board-card.is-hex.is-selected')).toEqual({ 'z-index': '1' });
+  it('選んだカードは顔の層を上に描き、内側の輪を出す。線の元は顔の縁の破線。足したカードは顔の地を光らせる', () => {
+    expect(decls('.memo-board-stage .memo-board-card.is-hex.is-selected')).toEqual({ 'z-index': 'auto' });
     expect(decls('.memo-board-stage .memo-board-card.is-hex.is-selected .memo-board-hex-ring')).toEqual({ display: 'inline' });
     expect(decls('.memo-board-stage .memo-board-card.is-hex.is-link-source .memo-board-hex-face')).toMatchObject({ stroke: 'var(--accent-line)', 'stroke-dasharray': '3 2' });
     expect(decls('.memo-board-stage .memo-board-card.is-hex.is-arrive .memo-board-hex-face')).toEqual({ animation: `memo-board-hex-arrive ${ARRIVAL_FLASH_MS / 1000}s ease-out` }); // 光る長さは四角と同じ（ARRIVAL_FLASH_MS）

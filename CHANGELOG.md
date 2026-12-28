@@ -1,5 +1,27 @@
 # 変更点 / CHANGELOG
 
+## Ver0.034β（2026-12-28）
+
+### 新しくできること
+
+- **長文のメモ 📝**：コメントボードの六角カードの下の三角に 📝 が付きました。押すと長文のメモの小窓が開き、長い文を書けます。小窓は頭をつまんで動かせて、書いた文は自動で保存されます（✕ と Esc で閉じます）。メモが書いてあるカードは、📝 が濃く出ます。
+- **重ねて関連線・関連線の名前**：六角のボードで、カードを別のカードに少し重ねて離すと、関連線の種類を選ぶメニューが出ます。関連線をクリックしたメニューの「名前」から、線ごとに名前を付けられます（20 文字まで）。名前を付けた線は、いつもその名前が出ます。「種類の名前に戻す」で、種類の名前に戻せます。
+- **重ねたまま残す・文の帯**：重ねて離したあと、関連線の種類を選ばずに「やめる」・外のクリック・Esc で閉じると、カードは重ねたまま残ります。種類を選んだときだけ線を引いて、カードは元の位置へ戻ります。重なったカードでは、どちらのカードの文の帯も、ほかのカードの三角より上に出ます。
+
+### 変わったこと
+
+- 新しい画面の文も英語にしました（16 件）。英語の画面では、長文のメモは「long note」、関連線の名前は「link name」と出ます。日本語版と英語版は同じ exe で、見た目（テーマ）の小窓の「言語 / Language」で切り替えます。
+
+### New
+
+- **Long note 📝**: hex cards on the comment board now have a 📝 at the tip of the lower triangle. Click it to open the long note window, where you can write a longer text. Drag the window by its header; the text is saved automatically (✕ or Esc closes it). The 📝 shows darker on cards that have a note.
+- **Overlap to link, and link names**: on the hex board, drop a card slightly on top of another card to open the menu for choosing the link kind. From the "Name" row in a link's click menu, you can give each link its own name (up to 20 characters). A named link always shows its name. "Reset to the kind name" goes back to the name of the link kind.
+- **Keeping overlaps, and text bands**: after dropping a card on another, if you close the menu without choosing a kind ("Cancel", clicking outside, or Esc), the cards stay overlapped. Only when you choose a kind is the link drawn and the card moved back to where it was. When cards overlap, the text band of each card is drawn above the triangles of the other cards.
+
+### Changed
+
+- The new UI text is translated into English too (16 strings). In the English UI, the long note is "long note" and a link's name is "link name". The Japanese and English versions are the same exe — switch with "Language" in the appearance (theme) popup.
+
 ## Ver0.033β（2026-11-14）
 
 ### 新しくできること

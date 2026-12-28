@@ -10,6 +10,7 @@ export type LinkKind = 'ground' | 'counter' | 'next' | 'same' | 'ask' | 'supplem
 export interface ReplyLink {
   to: string; // 相手の一番上のカードの id
   kind: LinkKind;
+  label?: string; // 利用者が付けた線ごとの名前。無ければ種類の名前
 }
 
 // 矢じりの形（相手の側に付ける）。none は「同じ」（向きが無い）
@@ -75,7 +76,15 @@ export function withLinkKindName(names: LinkKindNames | undefined, kind: LinkKin
 }
 
 export const MAX_LINKS_PER_CARD = 10; // 1 枚のカードから出す関連の数（タグの 10 と同じ数）
+export const LINK_LABEL_MAX = 20; // 線ごとの名前の文字数の上限
 const ID_MAX = 64;
+
+// 線ごとの名前を整える（文字でなければ undefined。空白・改行の並びは半角 1 個にまとめ、前後を削り、上限で切る。空なら undefined）
+export function cleanLinkLabel(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const cleaned = raw.replace(/\s+/g, ' ').trim().slice(0, LINK_LABEL_MAX);
+  return cleaned.length > 0 ? cleaned : undefined;
+}
 
 export function isLinkKind(value: unknown): value is LinkKind {
   return LINK_KINDS.some((k) => k.kind === value);
@@ -90,7 +99,8 @@ export function parseLink(raw: unknown): ReplyLink | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.to !== 'string' || !r.to || r.to.length > ID_MAX || !isLinkKind(r.kind)) return null;
-  return { to: r.to, kind: r.kind };
+  const label = cleanLinkLabel(r.label);
+  return label ? { to: r.to, kind: r.kind, label } : { to: r.to, kind: r.kind };
 }
 
 // 保存してあった関連の並びを読む（形の崩れたもの・自分自身・同じ相手の二本目は捨てる。10 本まで）
@@ -144,9 +154,14 @@ export function changeLinkList(
   allow: (to: string, kind: LinkKind) => boolean,
 ): { links: ReplyLink[] | null; over: boolean; refused: number } {
   let next = [...current];
+  const removedLabels = new Map<string, string>();
   for (const raw of remove) {
     const link = parseLink(raw);
-    if (link) next = next.filter((l) => !(l.to === link.to && l.kind === link.kind));
+    if (!link) continue;
+    for (const l of next) {
+      if (l.to === link.to && l.kind === link.kind && l.label) removedLabels.set(l.to, l.label);
+    }
+    next = next.filter((l) => !(l.to === link.to && l.kind === link.kind));
   }
   let over = false;
   let refused = 0;
@@ -159,18 +174,34 @@ export function changeLinkList(
       refused += 1;
       continue;
     }
+    const label = link.label ?? (at >= 0 ? next[at].label : removedLabels.get(link.to));
+    const full: ReplyLink = label ? { to: link.to, kind: link.kind, label } : { to: link.to, kind: link.kind };
     if (at >= 0) {
-      next[at] = link; // 同じ相手に別の種類：置き換え（並びの位置は変えない）
+      next[at] = full; // 同じ相手に別の種類：置き換え（並びの位置と名前は保つ）
       continue;
     }
     if (next.length >= MAX_LINKS_PER_CARD) {
       over = true;
       continue;
     }
-    next.push(link);
+    next.push(full);
   }
-  const same = next.length === current.length && next.every((l, i) => l.to === current[i].to && l.kind === current[i].kind);
+  const same =
+    next.length === current.length &&
+    next.every((l, i) => l.to === current[i].to && l.kind === current[i].kind && l.label === current[i].label);
   return { links: same ? null : next, over, refused };
+}
+
+// 1 本の関連線の名前（label）を変える（空なら外す）。対象が無ければ found:false、変わらなければ links:null
+export function setLinkLabel(current: readonly ReplyLink[], to: string, label: string): { links: ReplyLink[] | null; found: boolean } {
+  const at = current.findIndex((l) => l.to === to);
+  if (at < 0) return { links: null, found: false };
+  const target = current[at];
+  const clean = cleanLinkLabel(label);
+  if (clean === target.label) return { links: null, found: true };
+  const next = current.slice();
+  next[at] = clean ? { to: target.to, kind: target.kind, label: clean } : { to: target.to, kind: target.kind };
+  return { links: next, found: true };
 }
 
 // カードの題（線の title・一覧・まとめてコピーに使う）：文の 1 行目、無ければ引用の題名、無ければ（画像）
@@ -221,6 +252,7 @@ export interface DrawLink {
   from: string;
   to: string;
   kind: LinkKind;
+  label?: string;
 }
 
 export interface LinkPath extends DrawLink {
@@ -447,7 +479,7 @@ export function visibleLinks(tops: readonly Reply[], visible: ReadonlySet<string
   const out: DrawLink[] = [];
   for (const card of tops) {
     if (!visible.has(card.id)) continue;
-    for (const link of card.links ?? []) if (visible.has(link.to)) out.push({ from: card.id, to: link.to, kind: link.kind });
+    for (const link of card.links ?? []) if (visible.has(link.to)) out.push({ from: card.id, to: link.to, kind: link.kind, ...(link.label ? { label: link.label } : {}) });
   }
   return out;
 }

@@ -16,16 +16,19 @@ import { quoteSourceLabel, type Reply } from './threads';
 
 export const TIP_TEXT_MAX = 400; // 乗せた説明に入れる文の字数
 
-// 線のメニュー（CB15）。元へ移る・相手へ移る・種類・この関連を外す（二度押し）。向きを逆にするのは入れない
+// 線のメニュー（CB15）。元へ移る・相手へ移る・種類・この関連を外す（二度押し）・名前。向きを逆にするのは入れない
 export interface LineMenuInput {
   sentence: string; // 「A は B の根拠」
   fromLabel: string;
   toLabel: string;
+  label?: string; // 利用者が付けた線ごとの名前（無ければ種類の名前）
   choices: readonly { kind: LinkKind; name: string; current: boolean; disabled: boolean }[];
   goFrom(): void;
   goTo(): void;
   setKind(kind: LinkKind): void;
   remove(): void;
+  rename(): void;
+  clearLabel(): void;
 }
 
 export function lineMenuEntries(o: LineMenuInput): MenuEntry[] {
@@ -39,6 +42,13 @@ export function lineMenuEntries(o: LineMenuInput): MenuEntry[] {
     'sep',
     { row: tr('種類'), buttons: kinds, wrap: true },
     { row: tr('この関連'), buttons: [{ label: tr('外す'), confirm: tr('もう一度で外す'), close: true, run: o.remove }] },
+    {
+      row: tr('名前'),
+      buttons: [
+        { label: o.label ? tr('名前を変える…') : tr('名前を付ける…'), close: true, run: o.rename },
+        ...(o.label ? [{ label: tr('種類の名前に戻す'), close: true, run: o.clearLabel }] : []),
+      ],
+    },
   ];
 }
 

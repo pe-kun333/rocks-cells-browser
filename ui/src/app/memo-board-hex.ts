@@ -1,6 +1,7 @@
 // 正六角のカードの顔（HX4）：div（箱 150×174。押せない）の中に、SVG の多角形の顔（押せるのはここだけ）と選びの輪、HTML の字を重ねる
-//   上の三角＝帯のすぐ上の 1 行に印（日時は出さない。2026-11-09 の利用者の依頼）、真ん中＝文 5 行（写真だけのカードは 72×96 の絵）、下の三角＝タグ 1 つと「+n」か AI の書き手。題のある写真のカードは題（タグは +n）
+//   上の三角＝帯のすぐ上の 1 行に印（日時は出さない。2026-11-09 の利用者の依頼）、真ん中＝文 5 行（写真だけのカードは 72×96 の絵）、下の三角＝タグ 1 つと「+n」か AI の書き手。題のある写真のカードは題（タグは +n）。下の三角の先に長文メモを開く 📝
 //   計算（寸法・字の中身）は memo-card-board-hex.ts。四角の規則の打ち消し・色・字の箱の位置は grok-cards.css の HX4 の節。字は textContent だけで入れる
+import { t as tr } from '../i18n';
 import { el } from '../util';
 import { hexCornerPoints } from '../hex';
 import { HEX, HEX_CENTER, type HexFaceInfo } from '../memo-card-board-hex';
@@ -80,5 +81,10 @@ export function hexCardEl(f: CardFace, info: HexFaceInfo, picture: string | unde
   else if (info.tag) bottom.append(el('span', 'memo-board-hex-tag', info.tag));
   if (info.more > 0) bottom.append(el('span', 'memo-board-hex-more', `+${info.more}`));
   card.append(bottom);
+  // 下の三角の先：長文のメモを開く 📝（押すと app/memo-board-note.ts の小窓。書いてあるカードは tab が has-note を付けて濃くする）
+  const note = el('span', 'memo-board-hex-note', '📝');
+  note.title = tr('長文のメモを開く');
+  note.setAttribute('aria-hidden', 'true');
+  card.append(note);
   return card;
 }

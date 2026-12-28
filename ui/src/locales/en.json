@@ -4112,5 +4112,21 @@
   "🔒 先生つき・休み中": "🔒 With mentor · resting",
   "🔒 先生つき（{0}は休み）": "🔒 With mentor ({0} resting)",
   "🔒 先生つき（今は先生なし）": "🔒 With mentor (no mentor now)",
-  "（今は会話にいません。入ったら付きます）": " (not in the conversation now; added when they join)"
+  "（今は会話にいません。入ったら付きます）": " (not in the conversation now; added when they join)",
+  "名前を付ける…": "Add name…",
+  "種類の名前に戻す": "Reset to the kind name",
+  "長文のメモを開く": "Open long note",
+  "長文のメモを開く（書いてあります）": "Open long note (has text)",
+  "長文のメモ：{0}": "Long note: {0}",
+  "閉じる（メモは保存されます）": "Close (the note is saved)",
+  "長文のメモ（自動で保存します）": "Long note (saves automatically)",
+  "読み込み中…": "Loading…",
+  "保存済み": "Saved",
+  "メモのファイルを読めませんでした（上書きしないため書けません）": "Couldn't read the note file (writing is disabled to avoid overwriting it)",
+  "大きすぎて保存できません（文は窓に残っています）": "Too large to save (the text is kept in the window)",
+  "ほかでファイルができたため保存しませんでした": "Not saved because the file was created elsewhere",
+  "保存できませんでした（文は窓に残っています）": "Couldn't save (the text is kept in the window)",
+  "関連線の名前（{0} 文字まで）": "Link name (up to {0} characters)",
+  "関連線の名前を変えられませんでした": "Couldn't change the link name",
+  "この関連線の名前は変えられませんでした（メモの台帳を読めていないか、線がもうありません）": "This link name couldn't be changed (the memo ledger couldn't be read, or the link no longer exists)"
 }

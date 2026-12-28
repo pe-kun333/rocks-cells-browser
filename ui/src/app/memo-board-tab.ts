@@ -44,11 +44,12 @@ import { boardSaveMessage, type LoadBoardResult, loadBoard, saveBoard } from '..
 import { actualSizeView, ARRIVAL_FLASH_MS, ARRIVAL_MS, arrivedCards, boardEmptyText, boardFaces, boardLinks, boardNote, CARD_VISIBLE_ENOUGH, type CardFace, cardVisibleRatio, composeView, dimmedIds, type EdgeChip, edgeChipAt, type EdgeGeometry, fitAll, lastWritten, linkDimmed, loadOutcome, markSeatWidth, moveBlockedNote, moveResultNote, openingView, type OpeningRule, pastThreshold, planView, type ReadBox, recentTops, searchWords, settleView, viewAfterShow, viewResultNote, viewSaveWait, viewToRead, viewToReadAdded, viewToShowCard, viewToShowMoved, wheelPlan, withPending } from '../memo-card-board-view';
 import { boardMenuEntries, lineMenuEntries, cardCopyText, cardFacts, cardFullText, cardHead, type CardMenuActions, type CardMenuInput, cardMenuEntries, cardTip, confirmListEntries, confirmPageEntries, confirmVideoEntries, menuPicked, oldestCardText, readMenuEntries, TAG_WRITE_LABEL, tagMenuEntries, tagMenuPool, TEMPLATE_ADD_LABEL, TEMPLATE_CENTER_HEADING, TEMPLATE_HERE_HEADING, templateDeleteEntries, templateMakeLabel, templateTierEntries } from '../memo-card-board-menu';
 import { BoardPins, type PinContent } from './memo-board-pins';
+import { BoardNote } from './memo-board-note';
 import { BoardCallouts } from './memo-board-callouts';
 import { type CalloutCard, calloutShot, calloutText, hasCalloutMark } from '../memo-card-board-callouts';
 import { ClickCounter, PEEK_DOUBLE_MS } from '../sheet-peek-logic';
 import { BOARD_ARROW_DIR, cardNear, centerMostCard, type EmptyTap, emptyTap, dragBoardDelta, dragCancelPlan, EDGE_FRAME_MS, edgeFrameMove, edgePan, edgePanStep, groupDragBy, innerPoint, marqueeHits, nearestInDirection, marqueeRect, marqueeSelection, nextInner, pressSelect, pruneSelection, sameSelection, selectAll, selectionCountText } from '../memo-card-board-select';
-import { cardLabel, type DrawLink, type LinkKind, type LinkKindNames, linkKindInfo, LINK_KINDS, linkSentence, withLinkKindNames } from '../memo-card-links';
+import { cardLabel, cleanLinkLabel, type DrawLink, type LinkKind, type LinkKindNames, LINK_LABEL_MAX, linkKindInfo, LINK_KINDS, linkSentence, withLinkKindNames } from '../memo-card-links';
 import { linkMarkerDefs } from '../memo-card-link-layer';
 import { expandLabel, isExpanded, leaveExpand, shrinkExpand, toggleExpand, type ExpandState } from '../memo-pane-expand';
 import { type BoardPlace, boardExpandShown, PLACE_BUTTON_LABEL, PLACE_BUTTON_TITLE } from '../memo-card-board-place';
@@ -334,6 +335,7 @@ export class MemoBoardPanel {
   private lastEmptyTap: EmptyTap | null = null; // 前の空きのクリック（空きのダブルクリックを数える。dblclick は使わない。TA7）
   private readonly pinLayer = el('div', 'memo-board-pins');
   private readonly pins: BoardPins;
+  private readonly longNote: BoardNote;
   private knownTops: ReadonlySet<string> = new Set(); // 前の写しの一番上のカード（ボードの外で足された分を見つける）
   private knownMemo: string | null = null;
   private readonly arrivals = new Map<string, { timer: number; flashUntil: number }>(); // 足したカード。保存しない
@@ -423,6 +425,16 @@ export class MemoBoardPanel {
     this.root.append(this.pinLayer);
     // 留めたカードの組が替わったら、吹き出しを置き直す（📌 で留めたカードは吹き出しに出さない。隠さない。MK8b）
     this.pins = new BoardPins({ layer: this.pinLayer, content: (memoId, id) => this.pinContent(memoId, id), anchor: (id) => this.pinAnchor(id), area: () => this.pinArea(), onChange: () => this.paintCallouts() });
+    this.longNote = new BoardNote({
+      layer: this.pinLayer,
+      io: boardPaneIo,
+      title: (memoId, id) => this.noteTitle(memoId, id),
+      anchor: (id) => this.pinAnchor(id),
+      area: () => this.pinArea(),
+      onNotesChange: (memoId) => {
+        if (memoId === this.memoId) this.paintNoteMarks();
+      },
+    });
     this.filterBox.hidden = true;
     this.note.hidden = true;
     this.emptyText.hidden = true;
@@ -436,6 +448,7 @@ export class MemoBoardPanel {
         if (this.needFit && !this.hidden) this.render();
         if (!this.compose.hidden) this.growCompose(); // 幅が変わると欄の折り返しが変わる（高さが同じなら何もしない。HX2）
         this.pins.place();
+        this.longNote.place();
         this.paintCallouts(); // 面の大きさが替わった（上の区画を高くしたときも）：「［全体］の間」なら吹き出しを置き直す（隠さない。止まるのを待っている間は時計に任せる。MK8a）
         this.paintArrivals();
         this.takeFocus(); // 右の検索の［上で開く］：面の大きさが 0 か、開いたときの位置の前で待っていた頼みを、大きさが付いたここで当てる（needFit が下りていても、大きさを待っていることがある。MK4 の見直し）
@@ -466,6 +479,7 @@ export class MemoBoardPanel {
     const moved = (upper ? 'upper' : 'bottom') !== this.place; // 上か下かが替わった（同じ置き場でも呼ばれる）
     if (upper && this.place !== 'upper') this.pointerOutside = false; // 上に出した直後は、まだ下の帯を触っていないことにする
     if (!upper) this.pins.closeAll(); // 📌 は上に出しているときだけ（下の面は低くて覆ってしまう）
+    if (moved) this.longNote.close(); // 置き場が替わったら長文のメモの小窓は閉じる（保存してから）
     this.place = upper ? 'upper' : 'bottom';
     this.placeBtn.hidden = !available || !this.cmds?.place;
     this.placeBtn.textContent = PLACE_BUTTON_LABEL[this.place];
@@ -978,6 +992,8 @@ export class MemoBoardPanel {
     }
     this.paintSelect();
     this.pins.refresh(snap?.memoId ?? null); // 別のメモの 📌 は隠す。カードが消えたら閉じる。写しが替わったら中身を直す
+    this.longNote.refresh(snap?.memoId ?? null);
+    if (snap?.memoId) void this.longNote.ensure(snap.memoId);
     this.paintArrivals();
   }
 
@@ -1047,6 +1063,8 @@ export class MemoBoardPanel {
       this.cardEls.set(f.id, card);
     }
     this.world.insertBefore(frag, this.links); // 線はカードの上（隣のカードとの隙間が狭いので、下だと名札が隠れる）
+    this.paintNoteMarks();
+    this.paintOverlaps();
 
     const at = new Map(faces.map((f) => [f.id, f]));
     this.lineEls = [];
@@ -1064,11 +1082,12 @@ export class MemoBoardPanel {
       const info = linkKindInfo(link.kind);
       const g = svgEl('g');
       g.classList.add('memo-board-link');
+      g.classList.toggle('has-label', !!link.label);
       g.dataset.from = link.from;
       g.dataset.to = link.to;
       g.dataset.kind = link.kind;
       const title = svgEl('title');
-      title.textContent = linkSentence(cardLabel(byId.get(link.from) ?? { text: '', quote: undefined, image: undefined }, 20), cardLabel(byId.get(link.to) ?? { text: '', quote: undefined, image: undefined }, 20), link.kind);
+      title.textContent = linkSentence(cardLabel(byId.get(link.from) ?? { text: '', quote: undefined, image: undefined }, 20), cardLabel(byId.get(link.to) ?? { text: '', quote: undefined, image: undefined }, 20), link.kind) + (link.label ? `（${link.label}）` : '');
       const path = svgEl('path');
       path.classList.add('memo-pane-map-edge', 'memo-board-link-line');
       path.setAttribute('fill', 'none');
@@ -1083,7 +1102,7 @@ export class MemoBoardPanel {
       label.setAttribute('dominant-baseline', 'central');
       label.setAttribute('fill', info.color);
       label.style.setProperty('--rel', info.color);
-      label.textContent = info.name;
+      label.textContent = link.label ?? info.name;
       g.append(title, path, label);
       lines.push(g);
       const hit = svgEl('path');
@@ -1208,6 +1227,7 @@ export class MemoBoardPanel {
     }
     this.paintZoom();
     this.pins.place();
+    this.longNote.place();
     this.paintArrivals();
     this.loadFaces();
   }
@@ -1639,6 +1659,15 @@ export class MemoBoardPanel {
       if (reply) cardEl.title = cardTip(replies, reply);
     });
     this.stage.addEventListener('pointerdown', (e) => {
+      // 六角の下の三角の 📝：長文のメモの小窓を開く（選び・つまみは始めない）。線を引く途中・パン・中ボタンは、ふつうのカードの押しへ
+      const noteMark = e.target instanceof Element ? e.target.closest<HTMLElement>('.memo-board-hex-note') : null;
+      if (noteMark && e.button === 0 && !this.space && !this.pan && !this.drag && !this.marquee && this.linkFrom === null) {
+        e.preventDefault();
+        e.stopPropagation();
+        const id = noteMark.closest<HTMLElement>('.memo-board-card')?.dataset.card;
+        if (id && this.memoId) void this.longNote.open(this.memoId, id);
+        return;
+      }
       // カードの上の左ボタン＝選ぶ・動かす（Shift なら足す・外す）。空きの Shift＋左ドラッグ＝範囲選択。
       // 空きの左ドラッグ・スペース＋ドラッグ・中ボタン（カードの上でも）＝見ている位置の移動（パン）。空きのクリックは選びを外す
       const cardEl = e.target instanceof Element ? e.target.closest<HTMLElement>('.memo-board-card') : null;
@@ -2071,6 +2100,8 @@ export class MemoBoardPanel {
       this.paintLine(line, a && b ? this.geo.edge(a, b) : null);
     }
     this.pins.place();
+    this.longNote.place();
+    this.paintOverlaps();
   }
 
   // つまむのを終える道は、どれもここを通る（離す・取り消す・動かせない）。端で見ている位置を動かす requestAnimationFrame もここだけで止める（HX3）
@@ -2093,6 +2124,7 @@ export class MemoBoardPanel {
   private dropDrag(e: PointerEvent) {
     const d = this.drag;
     if (!d || e.pointerId !== d.pointerId) return;
+    const target = d.moved ? this.dropLinkTarget(d) : null;
     this.endDrag();
     if (d.moved) {
       this.clicks.reset(); // 動かしたあとの押しを、ダブルクリックの 1 回目に数えない
@@ -2106,6 +2138,15 @@ export class MemoBoardPanel {
       this.commitMove(moves, (ok) => {
         if (ok && memoId !== null && this.memoId === memoId) this.recordMove(moves, d.starts);
       });
+      if (target) {
+        // 六角：別のカードに重ねて離した。位置はそのまま保存し（線を付けなければ重ねたまま）、関連線の種類を選ぶメニューを出す。線を付けたら元の位置へ戻す
+        const from = d.ref;
+        const back = new Map(d.starts);
+        const dropped = new Map(d.pos);
+        const x = e.clientX;
+        const y = e.clientY;
+        window.setTimeout(() => this.openKindMenu(from, target, x, y, () => this.returnAfterLink(back, dropped)), 0);
+      }
       return;
     }
     if (d.collapse) this.setSelected(new Set([d.ref]));
@@ -3223,18 +3264,22 @@ export class MemoBoardPanel {
         if (at) this.showCard(id, at);
       };
       const sentence = linkSentence(cardLabel(a, 12), cardLabel(b, 12), kind);
+      const label = a.links?.find((l) => l.to === to)?.label;
       this.getMenu().open(
         x,
         y,
         lineMenuEntries({
-          sentence,
+          sentence: sentence + (label ? `（${label}）` : ''),
           fromLabel: cardLabel(a, 12),
           toLabel: cardLabel(b, 12),
+          label,
           choices,
           goFrom: () => go(from),
           goTo: () => go(to),
           setKind: (next) => (still() ? this.chooseKind(from, to, next) : gone()),
           remove: () => (still() ? this.removeLink(from, { source: from, other: to, kind, outgoing: true, sentence }) : gone()),
+          rename: () => (still() ? this.promptLinkLabel(from, to, x, y) : gone()),
+          clearLabel: () => (still() ? this.setLinkLabel(from, to, '') : gone()),
         }),
       );
     });
@@ -3302,6 +3347,38 @@ export class MemoBoardPanel {
     const left = this.stage.offsetLeft;
     const top = this.stage.offsetTop;
     return { left, top, right: left + this.stage.clientWidth, bottom: top + this.stage.clientHeight };
+  }
+
+  // 長文のメモの小窓の名前（カードが無ければ null で閉じる）
+  private noteTitle(memoId: string, id: string): string | null {
+    const snap = this.source?.get() ?? null;
+    const reply = snap?.memoId === memoId ? snap.replies.find((r) => r.id === id && r.parent === null) : undefined;
+    return reply ? cardLabel(reply, 24) : null;
+  }
+
+  // 長文のメモが書いてある六角のカードに has-note（📝 を濃く）
+  private paintNoteMarks() {
+    for (const [id, card] of this.cardEls) {
+      const on = this.memoId !== null && this.longNote.has(this.memoId, id);
+      card.classList.toggle('has-note', on);
+      const mark = card.querySelector<HTMLElement>('.memo-board-hex-note');
+      if (mark) mark.title = on ? tr('長文のメモを開く（書いてあります）') : tr('長文のメモを開く');
+    }
+  }
+
+  // 六角で重なっているカードに is-overlapped（文の帯に地を敷き、ほかのカードの三角より上に出す。CSS の HX4 の節）
+  private paintOverlaps() {
+    const hit = new Set<string>();
+    if (this.shape === 'hex') {
+      const list = [...this.pos];
+      for (let i = 0; i < list.length; i++)
+        for (let j = i + 1; j < list.length; j++)
+          if (this.geo.overlaps(list[i][1], list[j][1])) {
+            hit.add(list[i][0]);
+            hit.add(list[j][0]);
+          }
+    }
+    for (const [id, node] of this.cardEls) node.classList.toggle('is-overlapped', hit.has(id));
   }
 
   // メニューの中身を入れ替える（［読む］・2 手の確かめ）。焦点がメニューの中にあったら先頭へ置き直す（キーで使っている人のため）
@@ -3608,11 +3685,41 @@ export class MemoBoardPanel {
   }
 
   // 相手のカードを押したとき：6 つの種類から選ぶ（今の種類・逆向きの「同じ」は既存の画面と同じ扱い）
-  private openKindMenu(from: string, to: string, x: number, y: number) {
-    this.named(() => this.openKindMenuBoard(from, to, x, y));
+  // 離した所で、つまんだカードが重なっているほかのカード（いちばん近いもの）。六角だけ。線を引く途中・命令を送れないときは null
+  private dropLinkTarget(d: BoardDrag): string | null {
+    if (this.shape !== 'hex' || !this.cmds || this.linkFrom !== null) return null;
+    const at = d.pos.get(d.ref);
+    if (!at) return null;
+    let best: string | null = null;
+    let bestDist = Infinity;
+    for (const [id, p] of this.pos) {
+      if (d.pos.has(id) || !this.geo.overlaps(at, p)) continue;
+      const dist = Math.hypot(p.x - at.x, p.y - at.y);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = id;
+      }
+    }
+    return best;
   }
 
-  private openKindMenuBoard(from: string, to: string, x: number, y: number) {
+  // 重ねて離したあと線を付けた：つまんだカードを元の位置へ戻して保存する（元に戻すの積みには「移動」として積む）
+  private returnAfterLink(back: ReadonlyMap<string, Pt>, dropped: ReadonlyMap<string, Pt>) {
+    const memoId = this.memoId;
+    if (!memoId) return;
+    const moves = [...back].filter(([ref]) => this.pos.has(ref)).map(([ref, at]) => ({ ref, x: at.x, y: at.y }));
+    if (moves.length === 0) return;
+    this.placeCards(new Map(moves.map((m) => [m.ref, { x: m.x, y: m.y }])));
+    this.commitMove(moves, (ok) => {
+      if (ok && this.memoId === memoId) this.recordMove(moves, dropped);
+    });
+  }
+
+  private openKindMenu(from: string, to: string, x: number, y: number, after?: () => void) {
+    this.named(() => this.openKindMenuBoard(from, to, x, y, after));
+  }
+
+  private openKindMenuBoard(from: string, to: string, x: number, y: number, after?: () => void) {
     const snap = this.source?.get() ?? null;
     const choices = snap ? kindChoices(snap.replies, from, to) : null;
     const a = snap?.replies.find((r) => r.id === from);
@@ -3622,7 +3729,16 @@ export class MemoBoardPanel {
       return;
     }
     const entries: MenuEntry[] = [{ section: tr('「{0}」は「{1}」の…', { 0: cardLabel(a, 12), 1: cardLabel(b, 12) }) }];
-    for (const c of choices) entries.push({ label: c.name, hint: c.hint, disabled: c.disabled, run: () => this.chooseKind(from, to, c.kind) });
+    for (const c of choices)
+      entries.push({
+        label: c.name,
+        hint: c.hint,
+        disabled: c.disabled,
+        run: () => {
+          this.chooseKind(from, to, c.kind);
+          after?.();
+        },
+      });
     entries.push('sep', { label: tr('やめる'), run: () => this.cancelLink() });
     this.getMenu().open(x, y, entries);
     this.getMenu().focusFirst();
@@ -3651,6 +3767,35 @@ export class MemoBoardPanel {
       if (ok) this.pushUndo({ kind: 'link', from, to, before, after: kind }, layout);
       if (ok) this.quietSuccess();
       else if (!this.quietAfterNotice()) this.flash(tr('関連を付けられませんでした'), 'warn');
+    });
+  }
+
+  // 関連線の名前をその場で書く（押した所に欄。空は受けないので、外すのは［種類の名前に戻す］）
+  private promptLinkLabel(from: string, to: string, x: number, y: number) {
+    const replies = this.source?.get()?.replies ?? [];
+    const kind = linkKindOf(replies, from, to);
+    if (!kind) return;
+    const now = replies.find((r) => r.id === from)?.links?.find((l) => l.to === to)?.label;
+    this.menuSeq += 1;
+    this.getMenu().prompt(
+      tr('関連線の名前（{0} 文字まで）', { 0: LINK_LABEL_MAX }),
+      now ?? this.named(() => linkKindInfo(kind).name),
+      (value) => this.setLinkLabel(from, to, value),
+      { x, y },
+      { maxLength: LINK_LABEL_MAX },
+    );
+  }
+
+  private setLinkLabel(from: string, to: string, value: string) {
+    const memoId = this.memoId;
+    if (!memoId) return;
+    const label = cleanLinkLabel(value) ?? '';
+    this.ask({ command: 'setReplyLinkLabel', id: memoId, replyId: from, to, label });
+    this.watch(memoId, (rs) => (rs.find((r) => r.id === from)?.links?.find((l) => l.to === to)?.label ?? '') === label, (ok) => {
+      if (this.memoId !== memoId) return;
+      if (ok) {
+        if (!this.quietAfterNotice()) this.clearFlash();
+      } else if (!this.quietAfterNotice()) this.flash(tr('関連線の名前を変えられませんでした'), 'warn');
     });
   }
 

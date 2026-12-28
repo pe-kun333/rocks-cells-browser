@@ -132,7 +132,8 @@ describe('grok-cards.css：色の印の地（MK7）', () => {
   it('四角の地（background）と六角の顔の地（fill）は、変数があればその色、無ければ --surface', () => {
     expect(declsOf('.memo-board-card').background).toBe(FILL);
     expect(declsOf('.memo-board-hex-face').fill).toBe(FILL);
-    expect(count(css, 'var(--card-mark-fill')).toBe(2);
+    expect(declsOf('.memo-board-stage .memo-board-card.is-hex.is-overlapped .memo-board-hex-mid').background).toBe(FILL);
+    expect(count(css, 'var(--card-mark-fill')).toBe(3); // 四角の地・六角の顔・重なった六角の文の帯（重なり表示）
   });
 
   it('強制色：色のカードの地は Canvas に戻す（色ごとの規則より後ろ・同じ詳しさ）。六角の顔の強制色の規則は今のまま', () => {

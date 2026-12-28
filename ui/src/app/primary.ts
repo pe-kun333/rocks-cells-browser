@@ -7871,6 +7871,14 @@ export function startPrimary() {
         else if (done.refusedLinks > 0) tellMemo(tr('その相手とは結べませんでした（相手のカードがもう無いか、もう「同じ」でつながっています）'), { memo: action.id });
         break;
       }
+      case 'setReplyLinkLabel': {
+        // 関連線の名前（ボードの線のメニュー）。断ったら下の面へ知らせる
+        if (typeof action.id !== 'string' || typeof action.replyId !== 'string' || typeof action.to !== 'string' || typeof action.label !== 'string') break;
+        const done = memos.setReplyLinkLabel(action.id, action.replyId, action.to, action.label);
+        const memo = action.id;
+        if (done.result === 'refused') tellMemo(tr('この関連線の名前は変えられませんでした（メモの台帳を読めていないか、線がもうありません）'), { memo });
+        break;
+      }
       case 'moveReply':
       case 'placeReply':
       case 'packReplies':

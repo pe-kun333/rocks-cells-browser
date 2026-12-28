@@ -15,10 +15,12 @@ const base = () => ({
   goTo: vi.fn(),
   setKind: vi.fn(),
   remove: vi.fn(),
+  rename: vi.fn(),
+  clearLabel: vi.fn(),
 });
 
 describe('線のメニュー（CB15）', () => {
-  it('文・元へ移る・相手へ移る・種類・この関連 の順', () => {
+  it('文・元へ移る・相手へ移る・種類・この関連・名前 の順', () => {
     const items = lineMenuEntries(base());
     expect(items[0]).toEqual({ section: 'A は B の根拠' });
     expect(items[1]).toMatchObject({ label: '元へ移る', hint: 'A' });
@@ -26,6 +28,7 @@ describe('線のメニュー（CB15）', () => {
     expect(items[3]).toBe('sep');
     expect(items[4]).toMatchObject({ row: '種類' });
     expect(items[5]).toMatchObject({ row: 'この関連' });
+    expect(items[6]).toMatchObject({ row: '名前' });
   });
   it('今の種類は押した印。押せない種類は出さない。今の種類を押しても何も送らない', () => {
     const o = base();
@@ -39,6 +42,21 @@ describe('線のメニュー（CB15）', () => {
   it('外すは二度押し', () => {
     const row = lineMenuEntries(base())[5] as { buttons: { confirm?: string }[] };
     expect(row.buttons[0].confirm).toBeTruthy();
+  });
+  it('名前の行：無ければ「名前を付ける…」、あれば「名前を変える…」と「種類の名前に戻す」', () => {
+    const plain = base();
+    const row0 = lineMenuEntries(plain)[6] as { buttons: { label: string; run: () => void }[] };
+    expect(row0.buttons.map((b) => b.label)).toEqual(['名前を付ける…']);
+    row0.buttons[0].run();
+    expect(plain.rename).toHaveBeenCalledTimes(1);
+
+    const named = { ...base(), label: '原因' };
+    const row1 = lineMenuEntries(named)[6] as { buttons: { label: string; run: () => void }[] };
+    expect(row1.buttons.map((b) => b.label)).toEqual(['名前を変える…', '種類の名前に戻す']);
+    row1.buttons[0].run();
+    row1.buttons[1].run();
+    expect(named.rename).toHaveBeenCalledTimes(1);
+    expect(named.clearLabel).toHaveBeenCalledTimes(1);
   });
 });
 

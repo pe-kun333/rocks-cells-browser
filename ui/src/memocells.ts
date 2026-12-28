@@ -17,7 +17,7 @@ import { readData, readDataChecked, writeData } from './data';
 import { type Hex, hexKey, nearestFree } from './hex';
 import { isMarkValue, type LikeLevel, likeLevel, markAt, type MarkKind, withMark } from './likes';
 import { parseLinkSetId } from './link-name-sets';
-import { changeLinkList, type LinkKindNames, parseLinkKindNames } from './memo-card-links';
+import { changeLinkList, type LinkKindNames, parseLinkKindNames, setLinkLabel } from './memo-card-links';
 import { sendCards, type SendMode } from './memo-card-send';
 import { buildPasteDraft, type PasteIdsProblem, pasteIdsProblem, parseTemplate } from './memo-card-templates';
 import { isSheetId, MAIN_SHEET } from './sheets';
@@ -647,6 +647,24 @@ export class MemoStore {
     });
     this.changed();
     return { result: 'changed', over: done.over, refusedLinks: done.refused };
+  }
+
+  // 関連線の名前（利用者が付ける線ごとの名前）を替える。空なら外す（種類の名前に戻る）。changeReplyLinks と同じ断り
+  setReplyLinkLabel(id: string, replyId: string, to: string, label: string): { result: 'changed' | 'same' | 'refused' } {
+    if (!this.loaded || this.loadState === 'unreadable') return { result: 'refused' };
+    const memo = this.memos.get(id);
+    if (!memo || isSpecialCell(memo)) return { result: 'refused' };
+    const replies = memo.replies ?? [];
+    const reply = replies.find((r) => r.id === replyId);
+    if (!reply || reply.parent !== null) return { result: 'refused' };
+    const done = setLinkLabel(reply.links ?? [], to, label);
+    if (!done.found) return { result: 'refused' };
+    if (!done.links) return { result: 'same' };
+    this.backupOnce(CARD_LINKS_BACKUP);
+    const nextLinks = done.links;
+    memo.replies = replies.map((r) => (r.id === replyId ? { ...r, links: nextLinks } : r));
+    this.changed();
+    return { result: 'changed' };
   }
 
   // 一番上のカードを、一番上のカード before の前へ（null は最後へ）動かす（並べた順。動かすたびに全部振り直す。

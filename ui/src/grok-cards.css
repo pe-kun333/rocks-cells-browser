@@ -978,6 +978,11 @@
   display: inline;
 }
 
+/* 名前を付けた線は、いつも名前を出す */
+.memo-board-link.has-label .memo-board-link-label {
+  display: inline;
+}
+
 .memo-board-link-label {
   font-size: 11px;
   paint-order: stroke;
@@ -1268,6 +1273,43 @@
   border-radius: 6px;
 }
 
+/* 長文のメモの小窓（六角の下の三角の 📝 から開く。app/memo-board-note.ts）。枠は 📌（.memo-board-pin）と揃える */
+.memo-board-pin.memo-board-long-note {
+  z-index: 100;
+  width: 360px;
+  max-height: min(440px, calc(100% - 12px));
+}
+
+.memo-board-long-note-text {
+  flex: 1;
+  min-height: 140px;
+  height: 260px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.6;
+  scrollbar-width: thin;
+}
+
+.memo-board-long-note-status {
+  flex: none;
+  padding: 2px 8px 4px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.memo-board-long-note-status.is-warn {
+  color: var(--danger);
+}
+
 /* AI のカードの印：右下に書き手の名前。タグの札とは重ねない */
 .memo-board-card-who {
   position: absolute;
@@ -1453,27 +1495,58 @@
 .memo-board-stage .memo-board-card.is-hex {
   width: 150px;
   height: 174px;
-  isolation: isolate;
   pointer-events: none;
   --board-card-lines: 5;
 }
 
-/* 選んだカードは、ほかのカードより上に描く（線の層も z-index 1 で、DOM ではカードより後ろなので、線は上のまま）。
-   つまんでいる間は四角と同じく線の層より上（選んだカードの 1 で四角の 2 を打ち消さないように）。離したあとは nodes の順（最後に動かしたカードが上。HX5） */
+/* 選んだ・つまんだ順は顔の層の z-index で付ける。カードは重ね合わせの文脈を作らない（重なったとき、どのカードの文の帯も、ほかのカードの三角より上に出すため） */
 .memo-board-stage .memo-board-card.is-hex.is-selected {
-  z-index: 1;
+  z-index: auto;
 }
 
 .memo-board-stage .memo-board-card.is-hex.is-dragging {
-  z-index: 2;
+  z-index: auto;
 }
 
 .memo-board-hex-svg {
   position: absolute;
   left: 0;
   top: 0;
+  z-index: 0;
   overflow: visible;
   pointer-events: none;
+}
+
+/* 重なったとき、どのカードの文の帯も、ほかのカードの三角より上 */
+.memo-board-stage .memo-board-card.is-hex.is-selected .memo-board-hex-svg {
+  z-index: 1;
+}
+
+.memo-board-stage .memo-board-card.is-hex .memo-board-hex-top,
+.memo-board-stage .memo-board-card.is-hex .memo-board-hex-bottom,
+.memo-board-stage .memo-board-card.is-hex .memo-board-hex-note {
+  z-index: 2;
+}
+
+.memo-board-stage .memo-board-card.is-hex .memo-board-hex-mid,
+.memo-board-stage .memo-board-card.is-hex .memo-board-card-thumb {
+  z-index: 3;
+}
+
+.memo-board-stage .memo-board-card.is-hex.is-dragging .memo-board-hex-svg {
+  z-index: 4;
+}
+
+.memo-board-stage .memo-board-card.is-hex.is-dragging .memo-board-hex-top,
+.memo-board-stage .memo-board-card.is-hex.is-dragging .memo-board-hex-bottom,
+.memo-board-stage .memo-board-card.is-hex.is-dragging .memo-board-hex-note,
+.memo-board-stage .memo-board-card.is-hex.is-dragging .memo-board-hex-mid,
+.memo-board-stage .memo-board-card.is-hex.is-dragging .memo-board-card-thumb {
+  z-index: 5;
+}
+
+.memo-board-stage .memo-board-card.is-hex.is-overlapped .memo-board-hex-mid {
+  background: var(--card-mark-fill, var(--surface));
 }
 
 /* 顔の地は、色の印のカードだけ淡い地（MK7。--card-mark-fill は四角と同じく、HX4 の節より前の data-mark-color の規則で入る） */
@@ -1596,6 +1669,42 @@
   text-overflow: ellipsis;
 }
 
+/* 下の三角の先の 📝（長文のメモ）。カードの div は押せないので、ここだけ押せるようにする。書いてあれば濃く */
+.memo-board-hex-note {
+  position: absolute;
+  left: 66px;
+  top: 147px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 1;
+  opacity: 0.35;
+  cursor: pointer;
+  pointer-events: auto;
+  user-select: none;
+}
+
+.memo-board-hex-note:hover {
+  opacity: 1;
+  background: var(--accent-soft);
+}
+
+.memo-board-card.is-hex.has-note .memo-board-hex-note {
+  opacity: 1;
+}
+
+.memo-board-card.is-hex.has-thumb .memo-board-hex-note {
+  left: 67px;
+  top: 151px;
+  width: 16px;
+  height: 16px;
+  font-size: 11px;
+}
+
 /* 真ん中の文の帯（箱の y＋43.3〜y＋129.9）：文 5 行（12px・行の高さ 1.35）。複数行なら 1 行目を太字（四角と同じ流し込み） */
 .memo-board-hex-mid {
   position: absolute;
@@ -1683,6 +1792,10 @@
   .memo-board-stage .memo-board-card.is-hex .memo-board-hex-frame {
     stroke: CanvasText;
     stroke-dasharray: 3 2;
+  }
+
+  .memo-board-stage .memo-board-card.is-hex.is-overlapped .memo-board-hex-mid {
+    background: Canvas;
   }
 }
 

@@ -352,7 +352,7 @@ export function regraft(replies: readonly Reply[], under: string | null): Reply[
     const { links, ...rest } = r;
     const moved = (links ?? []).flatMap((l) => {
       const to = ids.get(l.to);
-      return to ? [{ to, kind: l.kind }] : [];
+      return to ? [{ to, kind: l.kind, ...(l.label ? { label: l.label } : {}) }] : [];
     });
     return {
       ...rest,

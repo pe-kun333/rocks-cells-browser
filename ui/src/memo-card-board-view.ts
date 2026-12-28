@@ -157,7 +157,7 @@ export function boardLinks(replies: readonly Reply[], shown: ReadonlySet<string>
   const out: DrawLink[] = [];
   for (const r of tops) {
     for (const l of r.links ?? []) {
-      if (l.to !== r.id && shown.has(l.to)) out.push({ from: r.id, to: l.to, kind: l.kind });
+      if (l.to !== r.id && shown.has(l.to)) out.push({ from: r.id, to: l.to, kind: l.kind, ...(l.label ? { label: l.label } : {}) });
     }
   }
   return out;
